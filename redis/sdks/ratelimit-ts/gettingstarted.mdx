@@ -91,15 +91,22 @@ Here is how you can set the environment variables in different cases:
   <Tab title="Vercel">
     Go to the "Settings" tab in your project. In the menu to the left, click "Environment Variables". Add `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` environment variables and their values.
   </Tab>
-  <Tab title="Cloudflare Worker (Wrangler)">
-    Run:
+  <Tab title="Cloudflare Workers">
+    Using the [Cloudflare CLI (`cf`)](https://developers.cloudflare.com/cf/), declare `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` in [`cloudflare.config.ts`](https://developers.cloudflare.com/cf/projects/cloudflare-config/) with `bindings.secret()` and upload them on your first deploy from a `.env` or `.dev.vars` file:
+    ```bash
+    cf deploy --secrets-file .env.production
     ```
+    To update secrets on an already deployed Worker:
+    ```bash
+    cf workers secrets update UPSTASH_REDIS_REST_URL --worker <worker-name> --type secret_text --text "<UPSTASH_REDIS_REST_URL>"
+    cf workers secrets update UPSTASH_REDIS_REST_TOKEN --worker <worker-name> --type secret_text --text "<UPSTASH_REDIS_REST_TOKEN>"
+    ```
+    If your project uses Wrangler instead of `cf`, run:
+    ```bash
     npx wrangler secret put UPSTASH_REDIS_REST_URL
-    ```
-    When prompted, enter the value of `UPSTASH_REDIS_REST_URL` when prompted. Do the same for `UPSTASH_REDIS_REST_TOKEN`:
-    ```
     npx wrangler secret put UPSTASH_REDIS_REST_TOKEN
     ```
+    Each command prompts you for the secret value.
   </Tab>
   <Tab title="Local Nextjs Project">
     Go to the `.env.local` file and add the environment variables:
