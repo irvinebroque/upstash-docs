@@ -13,13 +13,23 @@ This guide provides detailed, step-by-step instructions on how to use and deploy
 ## Prerequisites
 
 1. An Upstash QStash API key.
-2. Node.js and npm (another package manager) installed.
+2. Node.js (22.18+) and npm (or another package manager) installed.
+3. The [Cloudflare CLI (`cf`)](https://developers.cloudflare.com/cf/) installed (`npm install --global cf`).
 
 If you haven't obtained your QStash API key yet, you can do so by [signing up](https://console.upstash.com/auth/sign-in) for an Upstash account and navigating to your QStash dashboard.
 
-## Step 1: Installation
+## Step 1: Project Setup and Installation
 
-First, install the Workflow SDK in your worker project:
+Create a new Cloudflare Workers project with `cf init`, which scaffolds your Worker and generates [`cloudflare.config.ts`](https://developers.cloudflare.com/cf/projects/cloudflare-config/):
+
+```bash Terminal
+cf init my-workflow-worker
+cd my-workflow-worker
+```
+
+If you already have a project without a Cloudflare configuration file, run `cf init .` inside the project directory to automatically detect and configure it.
+
+Next, install the Workflow SDK in your Worker project:
 
 <Tabs>
   <Tab title="npm">
@@ -32,9 +42,9 @@ First, install the Workflow SDK in your worker project:
   pnpm install @upstash/workflow
   ```
   </Tab>
-  <Tab title="bun">
+  <Tab title="yarn">
   ```bash
-  bun add @upstash/workflow
+  yarn add @upstash/workflow
   ```
   </Tab>
 </Tabs>
@@ -42,7 +52,7 @@ First, install the Workflow SDK in your worker project:
 
 ## Step 2: Configure Environment Variables
 
-Create a `.dev.vars` file in your project root and add your QStash token. This key is used to authenticate your application with the QStash service.
+Create a `.dev.vars` file in your project root and add your QStash token. This key is used to authenticate your application with the QStash service during local development.
 
 ```bash Terminal
 touch .dev.vars
@@ -90,6 +100,32 @@ Here’s where you can find your QStash token:
 
 Using a local tunnel connects your endpoint to the production QStash, enabling you to view workflow logs in the Upstash Console.
 
+### Declare Bindings in `cloudflare.config.ts`
+
+In the generated `cloudflare.config.ts`, declare `QSTASH_TOKEN` with `bindings.secret()` (and include `QSTASH_URL` or `UPSTASH_WORKFLOW_URL` in `development` mode so `cf dev` loads them from `.dev.vars` while omitting local-only variables in production):
+
+```typescript cloudflare.config.ts
+import { bindings, defineConfig } from "cf/config";
+import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
+
+export default defineConfig(({ mode }) => ({
+  worker: {
+    name: "my-workflow-worker",
+    compatibilityDate: "2026-11-27",
+    entrypoint,
+    env: {
+      ENVIRONMENT: bindings.text(
+        mode === "development" ? "development" : "production"
+      ),
+      QSTASH_TOKEN: bindings.secret(),
+      ...(mode === "development" && {
+        QSTASH_URL: bindings.secret(), // or UPSTASH_WORKFLOW_URL when using a local tunnel
+      }),
+    },
+  },
+}));
+```
+
 ## Step 3: Create a Workflow Endpoint
 
 A workflow endpoint allows you to define a set of steps that, together, make up a workflow. Each step contains a piece of business logic that is automatically retried on failure, with easy monitoring via our visual workflow dashboard.
@@ -123,24 +159,20 @@ export default serve<{ text: string }>(
 
 ## Step 4: Run the Workflow Endpoint
 
-To start your worker locally, run the following command:
+To start your Worker locally, run:
 
 ```bash Terminal
-npm run wrangler dev
+cf dev
 ```
 
-Executing this command prints a local URL to your workflow endpoint. By default, this URL is `http://localhost:8787`.
-
-You can verify your correct environment variable setup by checking the wrangler output, which should now have access to your `QSTASH_TOKEN` binding and log your local URL:
-
-<Frame>
-  <img src="/img/qstash-workflow/wrangler.png" alt="Local Cloudflare Worker started with Wrangler" />
-</Frame>
+Executing this command prints a local URL to your workflow endpoint (by default, `http://localhost:5173`).
 
 Then, make a POST request to your workflow endpoint. For each workflow run, a unique workflow run ID is returned:
 
 ```bash Terminal
-curl -X POST https://localhost:8787/ -D '{"text": "hello world!"}'
+curl -X POST http://localhost:5173/ \
+  -H "Content-Type: application/json" \
+  -d '{"text": "hello world!"}'
 
 # result: {"workflowRunId":"wfr_xxxxxx"}
 ```
@@ -161,20 +193,28 @@ If you didn't set up local QStash development server, you can use this ID to tra
 
 When deploying your Cloudflare Worker with Upstash Workflow to production, there are a few key points to keep in mind:
 
-1. **Environment Variables**: Make sure that all necessary environment variables from your `.dev.vars` file are set in your Cloudflare Worker project settings. For example, your `QSTASH_TOKEN`, `ENVIRONMENT`, and any other configuration variables your workflow might need.
+1. **Environment Variables**: Put your production `QSTASH_TOKEN` (without local-only overrides such as `QSTASH_URL` or `UPSTASH_WORKFLOW_URL`) in a `.env.production` file (excluded from Git) so you can upload it with your initial deployment, or configure secrets in your Cloudflare Worker settings.
 
-2. **Remove Local Development Settings**: In your production code, you can remove or conditionally exclude any local development settings. For example, if you used [local tunnel for local development](/workflow/howto/local-development/local-tunnel)
+2. **Remove Local Development Settings**: Because `cloudflare.config.ts` above scopes `QSTASH_URL` / `UPSTASH_WORKFLOW_URL` to `mode === "development"`, production builds automatically exclude local development settings.
 
-3. **Deployment**: Deploy your Cloudflare Worker to production as you normally would, for example using the Cloudflare CLI:
+3. **Deployment**: Sign in with `cf auth login` (if you haven't already) and deploy your Cloudflare Worker:
 
    ```bash Terminal
-   wrangler deploy
+   cf deploy --secrets-file .env.production
+   ```
+
+   On subsequent deploys, run `cf deploy` directly (or connect your Git repository with [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/)). To update a secret on an already deployed Worker, run:
+
+   ```bash Terminal
+   cf workers secrets update QSTASH_TOKEN --worker my-workflow-worker --type secret_text --text "<QSTASH_TOKEN>"
    ```
 
 4. **Verify Workflow Endpoint**: After deployment, verify that your workflow endpoint is accessible by making a POST request to your production URL:
 
    ```bash Terminal
-   curl -X POST https://<YOUR-PRODUCTION-URL>/ -D '{"text": "hello world!"}'
+   curl -X POST https://<YOUR-PRODUCTION-URL>/ \
+     -H "Content-Type: application/json" \
+     -d '{"text": "hello world!"}'
    ```
 
 5. **Monitor in QStash Dashboard**: Use the QStash dashboard to monitor your production workflows. You can track workflow runs, view step statuses, and access detailed logs.
