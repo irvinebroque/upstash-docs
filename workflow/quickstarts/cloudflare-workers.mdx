@@ -13,8 +13,8 @@ This guide provides detailed, step-by-step instructions on how to use and deploy
 ## Prerequisites
 
 1. An Upstash QStash API key.
-2. Node.js (22.18+) and npm (or another package manager) installed.
-3. The [Cloudflare CLI (`cf`)](https://developers.cloudflare.com/cf/) installed (`npm install --global cf`).
+2. The latest patch of a supported Node.js LTS release and npm (or another package manager) installed.
+3. The [Cloudflare CLI (`cf`)](https://developers.cloudflare.com/cf/) installed (`npm install --global cf@latest`).
 
 If you haven't obtained your QStash API key yet, you can do so by [signing up](https://console.upstash.com/auth/sign-in) for an Upstash account and navigating to your QStash dashboard.
 
@@ -27,7 +27,7 @@ cf init my-workflow-worker
 cd my-workflow-worker
 ```
 
-If you already have a project without a Cloudflare configuration file, run `cf init .` inside the project directory to automatically detect and configure it.
+For a supported existing project without a Cloudflare configuration file, install its dependencies and run `cf init .` in the project directory.
 
 Next, install the Workflow SDK in your Worker project:
 
@@ -203,10 +203,10 @@ When deploying your Cloudflare Worker with Upstash Workflow to production, there
    cf deploy --secrets-file .env.production
    ```
 
-   On subsequent deploys, run `cf deploy` directly (or connect your Git repository with [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/)). To update a secret on an already deployed Worker, run:
+   On subsequent deploys, run `cf deploy` directly (or connect your Git repository with [Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/)). To update a secret on an already deployed Worker, run this command and enter the new value when prompted:
 
    ```bash Terminal
-   cf workers secrets update QSTASH_TOKEN --worker my-workflow-worker --type secret_text --text "<QSTASH_TOKEN>"
+   cf workers secrets update QSTASH_TOKEN --worker my-workflow-worker
    ```
 
 4. **Verify Workflow Endpoint**: After deployment, verify that your workflow endpoint is accessible by making a POST request to your production URL:
