@@ -4,7 +4,7 @@ title: "Box Basics"
 
 Every Upstash Box is a **durable execution environment** for AI workloads. Each box is an isolated container with its own filesystem, shell, network stack, and optional coding agent. You send prompts or commands, the box executes them, and you get back structured results without managing infrastructure.
 
-Boxes are billed per active CPU time (not idle time), state persists across runs, and you can choose from Node, Python, Go or other runtimes. By default, a box auto-pauses when idle and can be resumed days or even weeks later. If you enable `keepAlive`, the box stays on between sessions for always-available workloads.
+Boxes are billed per active CPU time (not idle time) plus storage for the disk they keep, state persists across runs, and you can choose from Node, Python, Go or other runtimes. By default, a box auto-pauses when idle and can be resumed days or even weeks later. If you enable `keepAlive`, the box stays on between sessions for always-available workloads.
 
 Looking for inspiration? Check out the [Use Cases](/box/overall/use-cases) page.
 
@@ -16,7 +16,7 @@ Every box is a self-contained environment with five capabilities:
 
 | Module         | Description                                                  |
 | -------------- | ------------------------------------------------------------ |
-| **Agent**      | Run a coding agent (Claude Code, Codex, OpenCode, Cursor, or a custom agent) |
+| **Agent**      | Run a coding agent (Claude Code, Codex, OpenCode, Cursor, Antigravity, or a custom agent) |
 | **Git**        | Clone repos, inspect diffs, and open pull requests           |
 | **Shell**      | Execute OS-level commands, or hold one open with [live sessions](/box/overall/live-sessions) |
 | **Filesystem** | Upload, write, read, list, download, and manage files inside the box |
@@ -62,7 +62,7 @@ box = Box.create(runtime="node-alpine")
 
 Every Upstash Box comes with built-in coding agent harnesses. You don't need to bring your own agent framework or wire up tool calls. The box already knows how to give an agent access to its shell, filesystem, and git, and how to stream output back to you.
 
-We currently support Claude Code, Codex, OpenCode, and Cursor as native agents inside of a box, and you can bring your own with a [custom agent](/box/overall/custom-agent). You choose a harness and model when creating a box.
+We currently support Claude Code, Codex, OpenCode, Cursor, and Antigravity as native agents inside of a box, and you can bring your own with a [custom agent](/box/overall/custom-agent). You choose a harness and model when creating a box.
 
 For more details, see the [Agent](/box/overall/agent) page.
 
@@ -102,7 +102,7 @@ If a box sits idle with no active commands, it automatically transitions to Paus
 
 While a box is paused, it releases its compute resources but preserves the filesystem and environment. You can resume it explicitly or simply send new work to wake it back up.
 
-By default, boxes are billed only on active usage, so a paused box does not incur active compute costs. Boxes with `keepAlive` enabled do not use pause/resume.
+By default, boxes are billed only on active usage, so a paused box does not incur active compute costs. Its disk is still billed as storage. Boxes with `keepAlive` enabled do not use pause/resume.
 
 ### 4. Snapshot
 
@@ -328,7 +328,9 @@ Inside a box, the agent, shell, filesystem, and git all share the same isolated 
 
 ## Compute & Billing
 
-Boxes are billed on active usage by default. If `keepAlive` is enabled, billing switches to an always-on model because the box stays running between sessions.
+Boxes are billed for active usage by default: active CPU time, plus storage for the disk the box keeps. If `keepAlive` is enabled, billing switches to an always-on model because the box stays running between sessions.
+
+On a free plan, storage is not charged. On pay-as-you-go plans, storage is billed at **$0.10 per GB-month** for the workspace and root disk a box keeps, paused boxes included, measured hourly. A keep-alive box's monthly price covers its disk.
 
 Boxes are available in three sizes:
 
